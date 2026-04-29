@@ -170,3 +170,10 @@ pages:
         subtitle: "Heeft u nog suggesties voor verbetering van onze dienstverlening, ideeën voor nieuwe diensten of andere opmerkingen?"
         column: "Blok4_9_page24_Text"
         max_quotes: 0
+        # AI-classificatie: alleen quotes met daadwerkelijke waarde
+        # (suggestie / idee / inhoudelijke feedback) blijven over.
+        # Lege antwoorden, "n.v.t.", "geen suggesties", verwijzingen
+        # naar eerdere antwoorden, etc. krijgen "nee" en vallen weg.
+        # Zie /tmp/resolu_quotes/all_classified.json voor de redenen.
+        keep_column: "Tips_HasValue_2026"
+        keep_value: "ja"
