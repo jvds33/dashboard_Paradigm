@@ -156,6 +156,11 @@ pages:
             column: "Blok_Resolu_Professional_page124_Question5"
         quotes_column: "Resolu_ToelichtingProfessional_page125_Text"
         max_quotes: 0
+        # AI-classificatie: alleen toelichtingen met inhoudelijke
+        # observatie over de professional. Zie /tmp/classify_prof/
+        # all_classified.json voor de redenen per quote.
+        keep_column: "Resolu_ToelichtingProfessional_page125_Text_HasValue"
+        keep_value: "ja"
 
   # ──────────────────────────────────────────────────────────────────
   # 5. Tips / suggesties — letterlijke citaten, geen samenvatting
