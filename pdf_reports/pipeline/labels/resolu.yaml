@@ -21,6 +21,14 @@ filter:
   # en de NPS-required gate dekt het "klik-en-weg"-geval al af.
   drop_test_rows: false
   drop_empty_partials: false
+  # Wave-filter: alleen de 2026-meting telt voor alle blokken. De
+  # 2025-meting (zelfde Excel) wordt apart als comparison-set ingeladen
+  # zodat respondent_tiles + nps een trend-delta kunnen tonen.
+  date_column: sys_updated
+  date_from: "2026-01-01"
+  comparison:
+    date_from: "2025-01-01"
+    date_to:   "2025-12-31"
 
 pages:
   # ──────────────────────────────────────────────────────────────────

@@ -238,6 +238,10 @@ def main(argv=None) -> int:
     drop_test_columns = filter_cfg.get("drop_test_columns")  # optional explicit list
     drop_empty_partials = bool(filter_cfg.get("drop_empty_partials", False))
     require_columns = filter_cfg.get("require_columns") or []
+    date_column = filter_cfg.get("date_column")
+    date_from = filter_cfg.get("date_from")
+    date_to = filter_cfg.get("date_to")
+    comparison_cfg = filter_cfg.get("comparison") or {}
 
     df_full = loader.read_excel(args.excel, sheet=args.sheet)
 
@@ -259,57 +263,92 @@ def main(argv=None) -> int:
     # the missing Label column makes this a no-op.
     if label_value and label_column in df_full.columns:
         label_str = str(label_value).strip().lower()
-        df_lab = df_full[
+        df_lab_all = df_full[
             df_full[label_column].astype(str).str.strip().str.lower() == label_str
         ].copy()
     else:
-        df_lab = df_full.copy()
+        df_lab_all = df_full.copy()
 
-    # Snapshot of "everyone who got the survey" for this label — used by
-    # respondent_tiles so the funnel slide shows the real invited / partial
-    # / completed counts. Pre-content-filters; post-test-drop and post-
-    # label-filter.
-    df_for_tiles = df_lab.copy()
+    def _apply_date_filter(d, frm, to):
+        """Slice ``d`` by ``date_column`` ∈ [frm, to]. No-op if disabled."""
+        if not date_column or date_column not in d.columns:
+            return d
+        if not frm and not to:
+            return d
+        series = pd.to_datetime(d[date_column], errors="coerce")
+        mask = pd.Series(True, index=d.index)
+        if frm:
+            mask &= series >= pd.Timestamp(frm)
+        if to:
+            mask &= series <= pd.Timestamp(to)
+        return d[mask].copy()
 
-    # require_columns: drop rows where any listed column is null/empty.
-    # Replicates the kto_cards.py:1700-1713 NPS-required gate (rows without
-    # NPS were re-classified to status=1 and thus excluded from analyses).
-    # Set in YAML as e.g. require_columns: [Blok1_NPS_KPI_page6_Text].
-    for col in require_columns:
-        if col in df_lab.columns:
-            before = len(df_lab)
-            mask = df_lab[col].notna()
-            if df_lab[col].dtype == object:
-                mask = mask & (df_lab[col].astype(str).str.strip() != "")
-            df_lab = df_lab[mask].copy()
-            dropped = before - len(df_lab)
-            if dropped:
+    def _build_universe(d_lab, label_for_logs=""):
+        """Pas require_columns + drop_empty_partials + status filter toe.
+
+        Geeft een tuple ``(df_for_tiles, df)`` terug — de pre-content-filter
+        snapshot voor de funnel en de finale analyse-set.
+        """
+        d_for_tiles = d_lab.copy()
+        d_work = d_lab.copy()
+        for col in require_columns:
+            if col in d_work.columns:
+                before = len(d_work)
+                mask = d_work[col].notna()
+                if d_work[col].dtype == object:
+                    mask = mask & (d_work[col].astype(str).str.strip() != "")
+                d_work = d_work[mask].copy()
+                dropped = before - len(d_work)
+                if dropped:
+                    print(
+                        f"{label_for_logs}Dropped {dropped} row(s) missing "
+                        f"required column '{col}'"
+                    )
+        if drop_empty_partials:
+            d_work, dropped_idx = _drop_empty_partials(d_work, status_column)
+            if dropped_idx:
                 print(
-                    f"Dropped {dropped} row(s) missing required column '{col}'"
+                    f"{label_for_logs}Dropped {len(dropped_idx)} empty "
+                    f"partial respondent(s)"
                 )
+        if status_column and status_in is not None and status_column in d_work.columns:
+            try:
+                numeric_status = pd.to_numeric(d_work[status_column], errors="coerce")
+                numeric_set = {float(s) for s in status_in}
+                d_work = d_work[numeric_status.isin(numeric_set)].copy()
+            except Exception:
+                d_work = d_work[
+                    d_work[status_column].astype(str).isin([str(s) for s in status_in])
+                ].copy()
+        return d_for_tiles, d_work
 
-    # Drop status=partial respondents that filled in nothing substantive
-    # (no open answer, no toelichting, no aspect ratings). Their single
-    # NPS-click distorts the score without contributing any feedback.
-    if drop_empty_partials:
-        df_lab, dropped_idx = _drop_empty_partials(df_lab, status_column)
-        if dropped_idx:
-            print(
-                f"Dropped {len(dropped_idx)} empty partial respondent(s) "
-                f"(no open answer / toelichting / aspect rating): rows {dropped_idx}"
-            )
+    # Primary wave — apply date filter (if any) then the universe pipeline.
+    df_lab = _apply_date_filter(df_lab_all, date_from, date_to)
+    df_for_tiles, df = _build_universe(df_lab)
 
-    # Status filter [2,3] (or whatever status_in is set to) — applied after
-    # the content filters so the universe of analyses is exactly what the
-    # original kto_cards.py:1720 produced for the matching label.
-    df = df_lab.copy()
-    if status_column and status_in is not None and status_column in df.columns:
-        try:
-            numeric_status = pd.to_numeric(df[status_column], errors="coerce")
-            numeric_set = {float(s) for s in status_in}
-            df = df[numeric_status.isin(numeric_set)].copy()
-        except Exception:
-            df = df[df[status_column].astype(str).isin([str(s) for s in status_in])].copy()
+    # Optional comparison wave — same chain, separate config. Used by
+    # respondent_tiles + nps to render trend deltas without leaking 2025
+    # data into other blocks (those still see only the primary df).
+    df_compare_for_tiles = None
+    df_compare = None
+    compare_wave_date = None
+    if comparison_cfg:
+        cmp_lab = _apply_date_filter(
+            df_lab_all,
+            comparison_cfg.get("date_from"),
+            comparison_cfg.get("date_to"),
+        )
+        df_compare_for_tiles, df_compare = _build_universe(cmp_lab, label_for_logs="[compare] ")
+        # Auto-label the comparison wave: take the modal year from the
+        # compare df (any row with a parseable date column will do). For
+        # cross-year compare-windows this picks the dominant year, which
+        # matches what users see when they call it "vs 2025".
+        if date_column and date_column in df_compare_for_tiles.columns:
+            yrs = pd.to_datetime(
+                df_compare_for_tiles[date_column], errors="coerce"
+            ).dt.year.dropna()
+            if not yrs.empty:
+                compare_wave_date = str(int(yrs.value_counts().idxmax()))
 
     respondent_count = loader.count_respondents(df)
 
@@ -323,6 +362,8 @@ def main(argv=None) -> int:
         "wave_date": wave_date,
         "respondent_count": respondent_count,
     }
+    if compare_wave_date:
+        meta["compare_wave_date"] = compare_wave_date
 
     fmt_kwargs = {
         "tenant_name": tenant_name,
@@ -353,6 +394,13 @@ def main(argv=None) -> int:
                 # wants to count status 1 = invited, which is filtered out for the rest).
                 block_cfg_with_full = dict(block_cfg)
                 block_cfg_with_full["_full_df"] = df_for_tiles
+                # Comparison wave (optional, opt-in per label via filter.comparison).
+                # Only respondent_tiles + nps consume this for trend deltas; other
+                # extractors ignore unknown keys.
+                if df_compare is not None:
+                    block_cfg_with_full["_compare_df"] = df_compare
+                    block_cfg_with_full["_compare_full_df"] = df_compare_for_tiles
+                    block_cfg_with_full["_compare_wave_date"] = compare_wave_date
                 block_data = extractor_fn(df, block_cfg_with_full)
             except Exception as exc:  # defensive — never crash on a single block
                 block_data = {
