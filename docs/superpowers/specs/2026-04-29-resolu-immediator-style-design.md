@@ -86,7 +86,7 @@ Eén kleine pijplijn-aanpassing in `build_report_json.py`:
 
 De bestaande extractors blijven onaangetast:
 - `stacked_likert` filtert al alles buiten `[scale_min..scale_max]`, dus met `scale_max: 5` wordt de "Geen mening"-categorie (waarde 6) automatisch gedropt.
-- `service_flags` accepteert elke flag_map-grootte. Gebruikt bewust `_full_df` voor de noemer (descriptief: wie heeft de diensten-vraag beantwoord), niet de NPS-gefilterde set.
+- `service_flags` accepteert elke flag_map-grootte. Krijgt een nieuwe `use_full_df` config-flag (default `true`, behoud Immediator-gedrag): bij `false` gebruikt de extractor de gefilterde analyseset (NPS-required + status [2,3]) als noemer, zoals origineel Resolu (`kto_cards.py:1753` → `df_filtered`). Resolu zet 'm op `false`; Immediator laat 'm default.
 - `professionals_card` werkt al met een variabel aantal vragen.
 
 ## Wat blijft buiten scope

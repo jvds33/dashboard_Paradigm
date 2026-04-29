@@ -28,7 +28,7 @@ pages:
   # ──────────────────────────────────────────────────────────────────
   - id: cover
     template: CoverPage
-    title: "Klanttevredenheidsonderzoek {tenant_name}"
+    title: "Klanttevredenheidsonderzoek {label_name}"
     subtitle: "Resultaten 2026"
 
   # ──────────────────────────────────────────────────────────────────
@@ -75,6 +75,10 @@ pages:
       - extractor: service_flags
         title: "Afgenomen diensten"
         subtitle: "Welke diensten heeft u tot nu toe van Resolu afgenomen?"
+        # Origineel Resolu (kto_cards.py:1753) gebruikte df_filtered
+        # (NPS-required + status [2,3]) als noemer voor de
+        # dienstenpercentages. use_full_df: false reproduceert dat.
+        use_full_df: false
         flag_map:
           "Detachering casemanager": "Introductie_Resolu_Diensten_page123_Text_1"
           "Bezwaar en beroep": "Introductie_Resolu_Diensten_page123_Text_2"

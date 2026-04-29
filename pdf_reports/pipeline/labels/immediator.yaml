@@ -1,0 +1,289 @@
+# Immediator KTO 2025 — slide-config gebaseerd op:
+#   pdf_reports/data/immediator_visualisatie_advies.md
+#
+# 14 slides totaal. Alle feedback wordt getoond, ook bij lage n.
+# Alleen onderdelen met n=0 vervallen automatisch (BlockPage / MultiBlockPage
+# filtert blocks met `n: 0` of `hidden: true`).
+#
+# Excel-bron: pdf_reports/data/Project_KTO_2025_Immediator_enriched.xlsx, sheet "Data".
+# Filter: status_in [2, 3] (Active + Completed). Status 1 = niet gestart en
+# wordt door respondent_tiles wel meegeteld als "Uitgenodigd" via _full_df.
+
+label: "Immediator"
+slug: immediator
+
+filter:
+  # Geen Label-kolom in dit bestand — alle 128 rijen zijn Immediator.
+  # label_value blijft leeg → build_report_json.py slaat het label-filter over.
+  status_column: sys_respondentStatus
+  status_in: [2, 3]
+  # Filter test/spam rijen: rijen waarin het hele woord "test" voorkomt
+  # in een open-antwoord veld (case-insensitive, woord-grens — "getest"
+  # of "testimonial" worden NIET geraakt). Dit verwijdert handmatige
+  # testinvoer die anders de NPS- en quote-resultaten vertroebelt.
+  drop_test_rows: true
+  # Filter "klik-en-weg" partials: status=2 respondenten zonder enkel
+  # substantieel ingevuld veld (geen open antwoord, geen toelichting,
+  # geen aspect-rating). Hun losse NPS-klik (vaak een 0 doordat de slider
+  # daar standaard staat) verstoort anders het gemiddelde zonder feedback
+  # toe te voegen.
+  drop_empty_partials: true
+
+pages:
+  # ──────────────────────────────────────────────────────────────────
+  # 1. Titelslide
+  # ──────────────────────────────────────────────────────────────────
+  - id: cover
+    template: CoverPage
+    title: "Klanttevredenheidsonderzoek {label_name}"
+    subtitle: "Resultaten 2026"
+
+  # ──────────────────────────────────────────────────────────────────
+  # 2. Algemeen — respondenten / functiegroep / duur samenwerking / afgenomen diensten
+  # ──────────────────────────────────────────────────────────────────
+  - id: algemeen
+    template: MultiBlockPage
+    title: "Algemeen"
+    subtitle: "Respondenten, functiegroep, samenwerking en afgenomen diensten"
+    blocks:
+      - extractor: respondent_tiles
+        title: "Respons"
+        subtitle: "Uitgenodigd, volledig en gedeeltelijk ingevuld"
+        status_column: sys_respondentStatus
+        new_status: 1
+        partial_status: 2
+        completed_status: 3
+        # Resolu-logica: alleen respondenten met een ingevulde NPS tellen als
+        # "gedeeltelijk". Sessies die geopend zijn maar waar zelfs de NPS niet
+        # is beantwoord verdwijnen naar "niet ingevuld". Consistent met eerdere
+        # arbodienst-rapportages (zie kto_cards.py:1711-1713).
+        required_column: Blok1_NPS_KPI_page6_Text
+
+      - extractor: categorical
+        title: "Functiegroep"
+        subtitle: "Binnen welke van de onderstaande groepen valt uw functie?"
+        column: "Blok4_1_page22_Text"
+        value_labels:
+          1: "Directie/werkgever"
+          2: "HR"
+          3: "Operations"
+          4: "Finance"
+          5: "Anders"
+
+      - extractor: categorical
+        title: "Duur samenwerking"
+        subtitle: "Hoe lang werkt u al samen met Immediator?"
+        column: "Blok 5_1 DuurSamenwerking_page28_Text"
+        value_labels:
+          1: "0 – 1 jaar"
+          2: "1 – 2 jaar"
+          3: "2 – 5 jaar"
+          4: "Langer dan 5 jaar"
+
+      - extractor: service_flags
+        title: "Afgenomen diensten"
+        subtitle: "Welke diensten heeft u van Immediator afgenomen?"
+        flag_map:
+          "Bedrijfsarts": "Introductie_Immediator_Diensten_page143_Text_1"
+          "Arbo professional overig": "Introductie_Immediator_Diensten_page143_Text_2"
+
+  # ──────────────────────────────────────────────────────────────────
+  # 3. NPS + toelichting
+  # ──────────────────────────────────────────────────────────────────
+  - id: nps
+    template: BlockPage
+    title: "Net Promoter Score"
+    subtitle: "Aanbevelingsbereidheid en verdeling"
+    methodology_emphasis: true
+    methodology_title: "Hoe lees je de NPS?"
+    methodology: |
+      De Net Promoter Score (NPS) meet hoe waarschijnlijk respondenten zijn om een organisatie of dienst aan te bevelen. De schaal loopt van 0 (zeer onwaarschijnlijk) tot 10 (zeer waarschijnlijk).
+
+      Voor de berekening worden drie groepen onderscheiden: promoters (score 9 of 10), passives (7 of 8) en detractors (0 t/m 6). NPS = percentage promoters minus percentage detractors. Het resultaat ligt tussen −100 en +100: een positieve score betekent dat er meer aanbevelers zijn dan critici.
+
+      De boogmeter en gekleurde segmenten tonen de NPS en de verdeling over deze groepen. De staafgrafiek geeft per score 0–10 weer hoeveel respondenten dat cijfer hebben gekozen.
+    blocks:
+      - extractor: nps
+        title: "NPS-score"
+        subtitle: "Hoe waarschijnlijk is het dat u Immediator aanbeveelt bij collega's en zakenrelaties?"
+        column: "Blok1_NPS_KPI_page6_Text"
+      - extractor: distribution
+        title: "Verdeling aanbeveling (0–10)"
+        subtitle: "Aantal respondenten per score"
+        column: "Blok1_NPS_KPI_page6_Text"
+        scale: [0, 10]
+
+  # ──────────────────────────────────────────────────────────────────
+  # 4. Impact, dienstverlening & verzuimcoach (samengevoegd — geen citaten)
+  # ──────────────────────────────────────────────────────────────────
+  - id: tevredenheid
+    template: VerticalStackPage
+    title: "Impact, dienstverlening & verzuimcoach"
+    subtitle: "Tevredenheid op een schaal van 1 (zeer ontevreden) tot 5 (zeer tevreden)"
+    methodology_title: "Hoe lees je deze balken?"
+    methodology: >-
+      Elke balk toont hoe de antwoorden verdeeld zijn over de schaal 1 (zeer
+      ontevreden) tot 5 (zeer tevreden). Rechts staat het gemiddelde (Gem.) en
+      het aantal respondenten (n). Bij lage n worden absolute aantallen getoond
+      in plaats van percentages.
+    blocks:
+      - extractor: stacked_likert
+        title: "Impact op (duurzame) inzetbaarheid en visie"
+        subtitle: "In welke mate heeft de dienstverlening van / samenwerking met Immediator impact?"
+        scale_min: 1
+        scale_max: 5
+        questions:
+          - label: "Positieve impact op duurzame inzetbaarheid"
+            column: "Blok1_Alg1_page9_Text"
+          - label: "Beïnvloeding visie op verzuim, inzetbaarheid en preventie"
+            column: "Blok1_Alg2_page11_Text"
+
+      - extractor: stacked_likert
+        title: "Tevredenheid dienstverlening"
+        subtitle: "Hoe tevreden bent u over het offertetraject en de implementatie?"
+        scale_min: 1
+        scale_max: 5
+        questions:
+          - label: "Offertetraject"
+            column: "Blok 5_IntroductieVoorafGeinformeerd_page144_Text"
+          - label: "Implementatie van de dienstverlening"
+            column: "Blok 5_ImplementatieDienstverlening_page154_Text"
+
+      - extractor: stacked_likert
+        title: "Verzuimcoach / Casemanager (indicatief — lage n)"
+        subtitle: "Hoe tevreden bent u over de volgende aspecten van de verzuimcoach/casemanager?"
+        scale_min: 1
+        scale_max: 5
+        show_counts: true
+        questions:
+          - label: "Praktische toepasbaarheid van het advies"
+            column: "Blok 5_OverigeProfessionals_page147_Question1"
+          - label: "Schriftelijke communicatie en tijdig aanleveren"
+            column: "Blok 5_OverigeProfessionals_page147_Question7"
+          - label: "Adviserende rol binnen organisatie"
+            column: "Blok 5_OverigeProfessionals_page147_Question8"
+
+      # Guarded quote-list: deze kolom is in de huidige dataset 0/128 ingevuld.
+      # quote_list retourneert dan n=0 en VerticalStackPage filtert het blok
+      # automatisch weg (zie VerticalStackPage.jsx). Zodra een volgende KTO-ronde
+      # wél toelichtingen bevat, verschijnt dit blok vanzelf in het rapport.
+      - extractor: quote_list
+        title: "Toelichting verzuimcoach / casemanager"
+        subtitle: "Letterlijke toelichtingen van respondenten"
+        column: "Blok 5_OverigeProfessionals_Toelichting_page148_Text"
+        max_quotes: 3
+
+  # ──────────────────────────────────────────────────────────────────
+  # 5. Professionals — Bedrijfsarts
+  # ──────────────────────────────────────────────────────────────────
+  - id: bedrijfsarts
+    template: BlockPage
+    title: "Bedrijfsarts"
+    subtitle: "Beoordeling op drie aspecten + toelichting"
+    methodology_title: "Schaal"
+    methodology: >-
+      Beoordeling op een schaal van 1 (zeer ontevreden) tot 5 (zeer tevreden).
+      De toelichtingen onderaan zijn letterlijke citaten van respondenten.
+    blocks:
+      - extractor: professionals_card
+        title: "Bedrijfsarts"
+        subtitle: "Hoe tevreden bent u over de volgende aspecten van de bedrijfsarts?"
+        scale_min: 1
+        scale_max: 5
+        questions:
+          - label: "Praktische toepasbaarheid van het advies"
+            column: "Blok 5_Bedrijfsarts_page145_Question1"
+          - label: "Schriftelijke communicatie en tijdig aanleveren"
+            column: "Blok 5_Bedrijfsarts_page145_Question7"
+          - label: "Adviserende rol binnen organisatie"
+            column: "Blok 5_Bedrijfsarts_page145_Question8"
+        quotes_column: "Blok 5_Bedrijfsarts_toelichting_page146_Text"
+        max_quotes: 0
+
+  # ──────────────────────────────────────────────────────────────────
+  # 6. Professionals — Consultant
+  # ──────────────────────────────────────────────────────────────────
+  - id: consultant
+    template: BlockPage
+    title: "Consultant"
+    subtitle: "Beoordeling op drie aspecten + toelichting"
+    methodology_title: "Schaal"
+    methodology: >-
+      Beoordeling op een schaal van 1 (zeer ontevreden) tot 5 (zeer tevreden).
+      De toelichtingen onderaan zijn letterlijke citaten van respondenten.
+    blocks:
+      - extractor: professionals_card
+        title: "Consultant"
+        subtitle: "Hoe tevreden bent u over de volgende aspecten van de consultant?"
+        scale_min: 1
+        scale_max: 5
+        questions:
+          - label: "Mondelinge en schriftelijke communicatie"
+            column: "Blok 5_Consultant_page149_Question1"
+          - label: "Sparringpartner / meedenken"
+            column: "Blok 5_Consultant_page149_Question7"
+          - label: "Bereikbaarheid en zichtbaarheid"
+            column: "Blok 5_Consultant_page149_Question8"
+        quotes_column: "Blok 5_ConsultantsToelichting_page150_Text"
+        max_quotes: 0
+
+  # ──────────────────────────────────────────────────────────────────
+  # 9. Webinars
+  # ──────────────────────────────────────────────────────────────────
+  - id: webinars
+    template: MultiBlockPage
+    title: "Webinars"
+    subtitle: "Deelname, tevredenheid en suggesties"
+    blocks:
+      - extractor: categorical
+        title: "Webinar gevolgd?"
+        subtitle: "Immediator organiseert sinds kort webinars over preventie en verzuim. Heeft u (één van) deze webinars bijgewoond?"
+        column: "Blok 5_WebinarGevolgd_page151_Text"
+        value_labels:
+          1: "Ja"
+          2: "Nee"
+
+      - extractor: stacked_likert
+        title: "Tevredenheid webinar"
+        subtitle: "Hoe tevreden bent u over deze webinars?"
+        scale_min: 1
+        scale_max: 5
+        questions:
+          - label: "Tevredenheid"
+            column: "Blok 5_WebinarTevredenheid_page152_Text"
+
+      - extractor: quote_list
+        title: "Suggesties voor onderwerpen"
+        subtitle: "Heeft u nog suggesties voor onderwerpen voor onze webinars?"
+        column: "Blok 5_WebinarSuggesties_page153_Text"
+        max_quotes: 0
+
+  # ──────────────────────────────────────────────────────────────────
+  # 10. Open antwoorden — top 3 subthema's (vervangt vroegere slides 10-13:
+  #     thema-analyse, prioriteitenmatrix, verbeterpunten en sterke punten).
+  # ──────────────────────────────────────────────────────────────────
+  - id: open_antwoorden
+    template: TopThemesPage
+    title: "Open antwoorden — wat noemen respondenten het vaakst?"
+    subtitle: "Top 3 subthema's uit de NPS-toelichtingen"
+    blocks:
+      - extractor: top_themes
+        themes_column: THEMES
+        nps_column: "Blok1_NPS_KPI_page6_Text"
+        max_themes: 3
+        max_quotes: 3
+        skip_overig: true
+
+  # ──────────────────────────────────────────────────────────────────
+  # 14. Tips / suggesties — letterlijke citaten, geen samenvatting
+  # ──────────────────────────────────────────────────────────────────
+  - id: tips
+    template: BlockPage
+    title: "Tips & suggesties"
+    subtitle: "Letterlijke verbetersuggesties van respondenten"
+    blocks:
+      - extractor: quote_list
+        title: "Suggesties"
+        subtitle: "Heeft u nog suggesties voor verbetering van onze dienstverlening, ideeën voor nieuwe diensten of andere opmerkingen?"
+        column: "Blok4_9_page24_Text"
+        max_quotes: 0
