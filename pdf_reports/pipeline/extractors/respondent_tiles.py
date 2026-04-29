@@ -65,8 +65,13 @@ def extract(df: pd.DataFrame, config: dict) -> dict:
         n_partial = int((series == float(partial_status)).sum())
         n_completed = int((series == float(completed_status)).sum())
         invited = total
+        # Respons % = volledig / uitgenodigd (alleen status 3 telt als
+        # "response"). Komt overeen met de originele kto_cards.py:133
+        # formule en met de % die in de oude PPTX-rapportages stond.
+        # Status-2 ("gedeeltelijk") telt niet mee — die respondent heeft
+        # de enquête niet voltooid.
         response_pct = (
-            int(round((n_partial + n_completed) / invited * 100)) if invited else 0
+            int(round(n_completed / invited * 100)) if invited else 0
         )
         return invited, n_completed, n_partial, response_pct
 
