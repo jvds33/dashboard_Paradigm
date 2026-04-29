@@ -85,7 +85,7 @@ export default function RespondentDonut({ tiles = [] }) {
           {responsePct != null && (
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
               <div
-                className="text-[36px] leading-none font-extrabold tabular-nums"
+                className="text-[28px] leading-none font-extrabold tabular-nums"
                 style={{ color: PARADIGMA.primary }}
               >
                 {responsePct}%
