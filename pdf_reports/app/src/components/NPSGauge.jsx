@@ -96,12 +96,12 @@ export default function NPSGauge({
                 : PARADIGMA.danger;
             return (
               <div
-                className="mt-1 text-[11px] font-semibold tabular-nums leading-tight"
+                className="mt-2 text-[15px] font-semibold tabular-nums leading-tight"
                 style={{ color }}
               >
                 {arrow} {sign}{Math.abs(delta)}
                 {deltaLabel && (
-                  <span className="ml-1 font-normal text-brand-muted">
+                  <span className="ml-1.5 text-[12px] font-normal text-brand-muted">
                     {deltaLabel}
                   </span>
                 )}
