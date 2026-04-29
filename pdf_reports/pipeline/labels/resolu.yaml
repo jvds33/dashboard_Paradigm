@@ -32,12 +32,14 @@ pages:
     subtitle: "Resultaten 2026"
 
   # ──────────────────────────────────────────────────────────────────
-  # 2. Algemeen — respondenten / functiegroep / duur / 9 diensten
+  # 2. Algemeen — respondenten / duur / diensten / informatievoorziening
   # ──────────────────────────────────────────────────────────────────
+  # NB: Functiegroep wordt bewust niet getoond — staat ook niet in de
+  # originele Resolu rapportage (KTO dashboard_ Resolu versie 3.pptx).
   - id: algemeen
     template: MultiBlockPage
     title: "Algemeen"
-    subtitle: "Respondenten, functiegroep, samenwerking en afgenomen diensten"
+    subtitle: "Respondenten, samenwerking, diensten en informatievoorziening"
     blocks:
       - extractor: respondent_tiles
         title: "Respons"
@@ -50,17 +52,6 @@ pages:
         # als "gedeeltelijk". Sessies waar zelfs de NPS niet is ingevuld
         # verdwijnen naar "niet ingevuld".
         required_column: Blok1_NPS_KPI_page6_Text
-
-      - extractor: categorical
-        title: "Functiegroep"
-        subtitle: "Binnen welke van de onderstaande groepen valt uw functie?"
-        column: "Blok4_1_page22_Text"
-        value_labels:
-          1: "Directie/werkgever"
-          2: "HR"
-          3: "Operations"
-          4: "Finance"
-          5: "Anders"
 
       - extractor: categorical
         title: "Duur samenwerking"
@@ -79,6 +70,7 @@ pages:
         # (NPS-required + status [2,3]) als noemer voor de
         # dienstenpercentages. use_full_df: false reproduceert dat.
         use_full_df: false
+        # 8 diensten — "Anders" (Text_8) zit niet in het origineel.
         flag_map:
           "Detachering casemanager": "Introductie_Resolu_Diensten_page123_Text_1"
           "Bezwaar en beroep": "Introductie_Resolu_Diensten_page123_Text_2"
@@ -87,8 +79,16 @@ pages:
           "WGA-begeleiding": "Introductie_Resolu_Diensten_page123_Text_5"
           "WW-begeleiding": "Introductie_Resolu_Diensten_page123_Text_6"
           "Training/workshop": "Introductie_Resolu_Diensten_page123_Text_7"
-          "Anders": "Introductie_Resolu_Diensten_page123_Text_8"
           "Inzet artsencapaciteit": "Introductie_Resolu_Diensten_page123_Text_9"
+
+      - extractor: stacked_likert
+        title: "Informatievoorziening"
+        subtitle: "Bent u goed geïnformeerd voor het afnemen van de dienst?"
+        scale_min: 1
+        scale_max: 5
+        questions:
+          - label: "Tevredenheid"
+            column: "Blok7_VoorafGeinformeerd_Resolu_page128_Text"
 
   # ──────────────────────────────────────────────────────────────────
   # 3. NPS + verdeling
@@ -134,12 +134,13 @@ pages:
         subtitle: "Hoe tevreden bent u over de volgende aspecten van de professional?"
         scale_min: 1
         scale_max: 5
+        # 4 aspecten — Q2 "Ondersteuning bij wettelijke verplichtingen"
+        # zit wel in de data (n=191) maar werd in het originele Resolu
+        # rapport niet getoond, dus laten we die er ook uit.
         questions:
-          - label: "Mondelinge en schriftelijke communicatie"
+          - label: "Communicatie"
             column: "Blok_Resolu_Professional_page124_Question1"
-          - label: "Ondersteuning bij wettelijke verplichtingen"
-            column: "Blok_Resolu_Professional_page124_Question2"
-          - label: "Sparringpartner / meedenken"
+          - label: "Meedenken"
             column: "Blok_Resolu_Professional_page124_Question3"
           - label: "Bereikbaarheid en zichtbaarheid"
             column: "Blok_Resolu_Professional_page124_Question4"
@@ -149,29 +150,7 @@ pages:
         max_quotes: 0
 
   # ──────────────────────────────────────────────────────────────────
-  # 5. Vooraf geïnformeerd (Resolu-eigen vraag)
-  # ──────────────────────────────────────────────────────────────────
-  - id: vooraf_geinformeerd
-    template: BlockPage
-    title: "Vooraf geïnformeerd"
-    subtitle: "Tevredenheid over de informatievoorziening vooraf"
-    methodology_title: "Schaal"
-    methodology: >-
-      Beoordeling op een schaal van 1 (zeer ontevreden) tot 5 (zeer
-      tevreden). "Geen mening / weet ik niet" wordt niet meegeteld in
-      de balk.
-    blocks:
-      - extractor: stacked_likert
-        title: "Vooraf geïnformeerd over afgenomen diensten"
-        subtitle: "Hoe tevreden bent u over de mate waarin u vooraf bent geïnformeerd over de afgenomen diensten?"
-        scale_min: 1
-        scale_max: 5
-        questions:
-          - label: "Tevredenheid"
-            column: "Blok7_VoorafGeinformeerd_Resolu_page128_Text"
-
-  # ──────────────────────────────────────────────────────────────────
-  # 6. Tips / suggesties — letterlijke citaten, geen samenvatting
+  # 5. Tips / suggesties — letterlijke citaten, geen samenvatting
   # ──────────────────────────────────────────────────────────────────
   - id: tips
     template: BlockPage
