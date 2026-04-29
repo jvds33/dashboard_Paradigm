@@ -11,8 +11,16 @@ filter:
   label_column: Label
   status_column: sys_respondentStatus
   status_in: [2, 3]
-  drop_test_rows: true
-  drop_empty_partials: true
+  # Match origineel Resolu-pijplijn (kto_cards.py:1700-1720): respondenten
+  # zonder NPS-score worden globaal weggefilterd uit de analyses. De
+  # respondent_tiles-extractor blijft via _full_df de volledige funnel zien
+  # (1+2+3) en classificeert NPS-loze respondenten zelf naar "Uitgenodigd".
+  require_columns:
+    - "Blok1_NPS_KPI_page6_Text"
+  # Geen test-row of empty-partials drop — die zaten niet in het origineel
+  # en de NPS-required gate dekt het "klik-en-weg"-geval al af.
+  drop_test_rows: false
+  drop_empty_partials: false
 
 pages:
   # ──────────────────────────────────────────────────────────────────

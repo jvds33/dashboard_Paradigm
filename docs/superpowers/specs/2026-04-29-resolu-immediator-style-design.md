@@ -17,8 +17,9 @@ Het Resolu KTO-rapport produceren via de nieuwe `pdf_reports/`-pipeline, zodat h
 
 - **Excel:** `Project_KTO_2025_20260429065438 input Resolu.xlsx`, sheet `Data` (gedeelde SharePoint-locatie).
 - **Filter:** `Label == "Resolu"` (1468 rijen op een totaal van 5574).
-- **Status-filter:** `sys_respondentStatus ∈ {2, 3}` (gedeeltelijk + volledig). Status 1 (uitgenodigd) blijft via `_full_df` beschikbaar voor de respondent-tegels.
-- **drop_test_rows / drop_empty_partials:** zelfde defaults als Immediator (allebei aan).
+- **NPS-required gate:** rijen zonder waarde in `Blok1_NPS_KPI_page6_Text` worden globaal weggefilterd voordat extractors draaien — exact het gedrag uit `kto_cards.py:1700-1713`. Dit drukt het analyse-universum naar 229 respondenten (alle 162 status-3 + 67 status-2 met NPS).
+- **Status-filter:** `sys_respondentStatus ∈ {2, 3}`. `respondent_tiles` blijft via `_full_df` de hele Resolu-funnel zien (1468 uitgenodigd, 162 volledig, 67 partieel, ~1239 niet ingevuld).
+- **drop_test_rows / drop_empty_partials:** **uit** voor Resolu (zaten niet in het origineel; de NPS-required gate dekt het "klik-en-weg"-geval al af).
 - **THEMES-kolom:** ontbreekt in dit Excel; alle theme-slides staan voor nu out of scope (zie volgende sectie).
 
 ## Slide-skeleton
@@ -78,12 +79,15 @@ Negen pagina's, gemodelleerd naar Immediator. Drie theme-pagina's (slides 6-8) s
 
 **Geen** wijzigingen aan extractors of React-componenten.
 
-- `stacked_likert` filtert al alles buiten `[scale_min..scale_max]`, dus met `scale_max: 5` wordt de "Geen mening"-categorie (waarde 6) automatisch gedropt.
-- `service_flags` accepteert elke flag_map-grootte.
-- `professionals_card` werkt al met een variabel aantal vragen.
-- Label-filter wordt door `build_report_json.py` toegepast zodra `label_value` is gezet in de YAML.
+Eén kleine pijplijn-aanpassing in `build_report_json.py`:
 
-Het enige nieuwe artefact is `pdf_reports/pipeline/labels/resolu.yaml`.
+1. **Label-filter wordt eerder toegepast** zodat `df_for_tiles` (en alle daaropvolgende stappen) Resolu-only is. Voor multi-label Excels (zoals het Paradigma-dump) toonde de funnel anders alle 5540 rijen i.p.v. de 1468 Resolu-rijen. Voor single-label Excels (Immediator) is dit een no-op.
+2. **Nieuw `filter.require_columns: [...]` veld** in de YAML. Drops elke rij waar één van de genoemde kolommen leeg is, voordat extractors draaien. Voor Resolu: `["Blok1_NPS_KPI_page6_Text"]` reproduceert exact de NPS-required gate uit `kto_cards.py:1700-1713`.
+
+De bestaande extractors blijven onaangetast:
+- `stacked_likert` filtert al alles buiten `[scale_min..scale_max]`, dus met `scale_max: 5` wordt de "Geen mening"-categorie (waarde 6) automatisch gedropt.
+- `service_flags` accepteert elke flag_map-grootte. Gebruikt bewust `_full_df` voor de noemer (descriptief: wie heeft de diensten-vraag beantwoord), niet de NPS-gefilterde set.
+- `professionals_card` werkt al met een variabel aantal vragen.
 
 ## Wat blijft buiten scope
 

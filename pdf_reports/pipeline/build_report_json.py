@@ -237,6 +237,7 @@ def main(argv=None) -> int:
     drop_test_rows = bool(filter_cfg.get("drop_test_rows", False))
     drop_test_columns = filter_cfg.get("drop_test_columns")  # optional explicit list
     drop_empty_partials = bool(filter_cfg.get("drop_empty_partials", False))
+    require_columns = filter_cfg.get("require_columns") or []
 
     df_full = loader.read_excel(args.excel, sheet=args.sheet)
 
@@ -250,42 +251,65 @@ def main(argv=None) -> int:
                 f"(matched word 'test' in open-answer fields): rows {dropped_idx}"
             )
 
-    # Snapshot of "everyone who got the survey" — used by respondent_tiles
-    # so the funnel slide still shows the real invited / partial / completed
-    # numbers (test rows excluded but empty partials still counted as
-    # someone who opened the survey).
-    df_for_tiles = df_full.copy()
+    # Apply label filter early so ALL downstream operations (df_for_tiles
+    # snapshot, empty-partials drop, require_columns, status filter) are
+    # scoped to this label. Without this, multi-label Excels (e.g. the
+    # combined Paradigma export) would show the funnel for ALL labels on
+    # the Resolu/PDG/etc. report. For single-label Excels (Immediator),
+    # the missing Label column makes this a no-op.
+    if label_value and label_column in df_full.columns:
+        label_str = str(label_value).strip().lower()
+        df_lab = df_full[
+            df_full[label_column].astype(str).str.strip().str.lower() == label_str
+        ].copy()
+    else:
+        df_lab = df_full.copy()
+
+    # Snapshot of "everyone who got the survey" for this label — used by
+    # respondent_tiles so the funnel slide shows the real invited / partial
+    # / completed counts. Pre-content-filters; post-test-drop and post-
+    # label-filter.
+    df_for_tiles = df_lab.copy()
+
+    # require_columns: drop rows where any listed column is null/empty.
+    # Replicates the kto_cards.py:1700-1713 NPS-required gate (rows without
+    # NPS were re-classified to status=1 and thus excluded from analyses).
+    # Set in YAML as e.g. require_columns: [Blok1_NPS_KPI_page6_Text].
+    for col in require_columns:
+        if col in df_lab.columns:
+            before = len(df_lab)
+            mask = df_lab[col].notna()
+            if df_lab[col].dtype == object:
+                mask = mask & (df_lab[col].astype(str).str.strip() != "")
+            df_lab = df_lab[mask].copy()
+            dropped = before - len(df_lab)
+            if dropped:
+                print(
+                    f"Dropped {dropped} row(s) missing required column '{col}'"
+                )
 
     # Drop status=partial respondents that filled in nothing substantive
     # (no open answer, no toelichting, no aspect ratings). Their single
     # NPS-click distorts the score without contributing any feedback.
     if drop_empty_partials:
-        df_full, dropped_idx = _drop_empty_partials(df_full, status_column)
+        df_lab, dropped_idx = _drop_empty_partials(df_lab, status_column)
         if dropped_idx:
             print(
                 f"Dropped {len(dropped_idx)} empty partial respondent(s) "
                 f"(no open answer / toelichting / aspect rating): rows {dropped_idx}"
             )
 
-    # Label filter is optional: if no label_value or label_column not in df,
-    # we skip the label filter and only apply status filter.
-    if label_value and label_column in df_full.columns:
-        df = loader.filter_by_label(
-            df_full,
-            label_column=label_column,
-            label_value=label_value,
-            status_column=status_column,
-            status_in=status_in,
-        )
-    else:
-        df = df_full.copy()
-        if status_column and status_in is not None and status_column in df.columns:
-            try:
-                numeric_status = pd.to_numeric(df[status_column], errors="coerce")
-                numeric_set = {float(s) for s in status_in}
-                df = df[numeric_status.isin(numeric_set)].copy()
-            except Exception:
-                df = df[df[status_column].astype(str).isin([str(s) for s in status_in])].copy()
+    # Status filter [2,3] (or whatever status_in is set to) — applied after
+    # the content filters so the universe of analyses is exactly what the
+    # original kto_cards.py:1720 produced for the matching label.
+    df = df_lab.copy()
+    if status_column and status_in is not None and status_column in df.columns:
+        try:
+            numeric_status = pd.to_numeric(df[status_column], errors="coerce")
+            numeric_set = {float(s) for s in status_in}
+            df = df[numeric_status.isin(numeric_set)].copy()
+        except Exception:
+            df = df[df[status_column].astype(str).isin([str(s) for s in status_in])].copy()
 
     respondent_count = loader.count_respondents(df)
 
