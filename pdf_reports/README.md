@@ -81,6 +81,32 @@ label YAML en krijgen voorrang op de AI-suggestie.
    component toe aan `app/src/components/` + registreer 'm in `BLOCK_COMPONENTS` in
    `app/src/reports/GenericReport.jsx`.
 
+## Drivers NPS-pagina (priority-plot skill — buiten de deterministische pipeline)
+
+De **Drivers NPS**-pagina (`app/src/pages/NPSDriversPage.jsx` met `PriorityPlot.jsx` +
+`DriverCard.jsx`) rendert een block van type `nps_drivers`. Let op: **geen enkele extractor in
+`pipeline/extractors/` produceert dit block-type** — `build_report_json.py` genereert deze pagina dus
+niet. Het block wordt gemaakt door de losse **`priority-plot`-skill** (`.claude/skills/priority-plot/`)
+en moet daarna handmatig in de report-JSON onder de betreffende pagina worden gemerged.
+
+Wat de skill doet (zie `priority-plot/scripts/compute_priority.py`):
+
+1. Werkt op een **voorgeclassificeerde** dataset (kolommen `themes` / `nps` / `antwoord`) — niet op de
+   ruwe rapportage-Excel. De thema-classificatie komt uit de survey-classify/discover skills.
+2. Berekent per thema `impact` als **diff-of-means** (gem. NPS van wie het thema noemt − gem. van wie
+   niet), rankt op contributie en pakt de top-N.
+3. `description` per driver = AI-samenvatting van de quotes (`…/summaries/`).
+4. Schrijft `nps_drivers_block.json` (zie voorbeeld in `data/.priority-plot-work/`).
+
+⚠️ **Scale-conventie:** zet voor Paradigma-labels altijd `scale_type: "nps_us"` in de skill-config
+(detractors 0-6 / passives 7-8 / promoters 9-10), niet `nps_eu`. Een eerder Resolu-artefact is met
+`nps_eu` gegenereerd en heeft daardoor afwijkende impact-cijfers.
+
+**Nog te formaliseren:** een block-injectie in `build_report_json.py` (analoog aan de narrative-
+overrides, maar voor een volledig blok per `page.id`) zodat de skill-output reproduceerbaar in de
+pipeline-output landt zonder de algoritmiek te dupliceren. Tot die tijd is de pagina niet
+reproduceerbaar via `build_report_json.py` alleen.
+
 ## Hoe de oude labels later te migreren
 
 De waardevolle data-logica uit `kto_cards.py` / `arbodienst.py` is niet weggegooid, maar geport naar
