@@ -1,0 +1,28 @@
+{
+  "name": "immediator-pdf-reports",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "export-pdf": "node export-pdf.js --build",
+    "export-pdf:only": "node export-pdf.js",
+    "test:nps-layout": "node scripts/snapshot-nps-page.mjs"
+  },
+  "dependencies": {
+    "clsx": "2.1.1",
+    "pdf-lib": "1.17.1",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "recharts": "3.7.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "5.1.1",
+    "autoprefixer": "10.4.24",
+    "playwright": "1.58.2",
+    "postcss": "8.5.6",
+    "tailwindcss": "3.4.19",
+    "vite": "7.3.1"
+  }
+}
