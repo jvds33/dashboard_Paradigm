@@ -1,0 +1,5 @@
+# Handmatige overrides voor de AI-gegenereerde narratives.
+# Sleutels komen overeen met page.id uit labels/immediator.yaml.
+# Lege/weggelaten velden vallen terug op de AI-suggestie.
+
+summary: "De resultaten tonen een positieve trend ten opzichte van de vorige meting."
