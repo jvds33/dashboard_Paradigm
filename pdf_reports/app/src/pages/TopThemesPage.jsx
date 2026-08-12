@@ -23,18 +23,36 @@ export default function TopThemesPage({ page, blockComponents }) {
     <div className="flex flex-col h-full">
       <PageHeader title={page.title} subtitle={page.subtitle} />
 
+      {/* Standaardtekst noemt Immediator bij naam en belooft een NPS per thema.
+          Labels die de extractor zonder `nps_column` draaien of een andere naam
+          hebben, zetten `methodology` in hun YAML; het aantal open antwoorden
+          wordt er altijd achteraan gezet zodat dat cijfer niet kan verouderen. */}
       <div className="shrink-0">
-        <MethodologyCallout title="Hoe deze thema's tot stand kwamen">
-          respondenten konden hun antwoord op de NPS-vraag{' '}
-          <em>“Hoe waarschijnlijk is het dat u Immediator aanbeveelt bij
-          collega's en zakenrelaties?”</em> toelichten. Een tekstmodel deelt
-          die toelichtingen in hoofd- en subthema's in; de subthema's hieronder
-          staan in volgorde van hoe vaak ze genoemd zijn. Per subthema tonen we
-          drie representatieve quotes en de gemiddelde NPS van respondenten die
-          het thema noemden, zodat je het sentiment rondom dat onderwerp kunt
-          aflezen. Zo zie je in één oogopslag welke thema's het meeste impact
-          hebben op je NPS. Deze analyse is gedaan op basis van{' '}
-          <span className="font-semibold">{n}</span> open antwoorden.
+        <MethodologyCallout
+          title={page.methodology_title || "Hoe deze thema's tot stand kwamen"}
+        >
+          {page.methodology ? (
+            <>
+              {page.methodology}{' '}
+              <span>
+                Deze analyse is gedaan op basis van{' '}
+                <span className="font-semibold">{n}</span> open antwoorden.
+              </span>
+            </>
+          ) : (
+            <>
+              respondenten konden hun antwoord op de NPS-vraag{' '}
+              <em>“Hoe waarschijnlijk is het dat u Immediator aanbeveelt bij
+              collega's en zakenrelaties?”</em> toelichten. Een tekstmodel deelt
+              die toelichtingen in hoofd- en subthema's in; de subthema's hieronder
+              staan in volgorde van hoe vaak ze genoemd zijn. Per subthema tonen we
+              drie representatieve quotes en de gemiddelde NPS van respondenten die
+              het thema noemden, zodat je het sentiment rondom dat onderwerp kunt
+              aflezen. Zo zie je in één oogopslag welke thema's het meeste impact
+              hebben op je NPS. Deze analyse is gedaan op basis van{' '}
+              <span className="font-semibold">{n}</span> open antwoorden.
+            </>
+          )}
         </MethodologyCallout>
       </div>
 

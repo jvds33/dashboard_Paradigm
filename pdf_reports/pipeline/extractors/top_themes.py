@@ -19,6 +19,8 @@ from typing import Dict, List, Tuple
 
 import pandas as pd
 
+from .quote_list import _clean_source
+
 
 def _parse_cell(cell) -> Dict[str, str]:
     if isinstance(cell, dict):
@@ -61,6 +63,10 @@ def extract(df, config: dict) -> dict:
         max_quotes: 3                # default 3
         min_quote_length: 3
         skip_overig: true            # default true — skip 'Overig' main category
+        attribution_column: <kolom>  # optioneel — organisatienaam bij elk citaat
+        quote_sentiment_threshold: 0  # optioneel; 0 = uit. Boven deze NPS toont
+                                      # het thema alleen citaten van promoters,
+                                      # eronder (negatief) alleen van detractors.
 
     Output:
         {
@@ -88,6 +94,8 @@ def extract(df, config: dict) -> dict:
     max_quotes = int(config.get("max_quotes", 3))
     min_quote_length = int(config.get("min_quote_length", 3))
     skip_overig = bool(config.get("skip_overig", True))
+    attribution_column = config.get("attribution_column")
+    sentiment_threshold = float(config.get("quote_sentiment_threshold", 0) or 0)
 
     if column not in df.columns:
         return {"type": "top_themes", "themes": [], "n": 0, "n_total": len(df)}
@@ -133,7 +141,13 @@ def extract(df, config: dict) -> dict:
                 nps_values[sub].append(row_nps)
             q = (quote or "").strip()
             if q and len(q) >= min_quote_length:
-                quotes[sub].append(q)
+                # Bron en respondent-NPS meenemen: de bron komt onder het citaat
+                # te staan, de NPS bepaalt of het citaat bij het sentiment van
+                # het thema past (zie de selectie hieronder).
+                source = ""
+                if attribution_column and attribution_column in df.columns:
+                    source = _clean_source(row[attribution_column])
+                quotes[sub].append({"text": q, "source": source, "nps": row_nps})
         if had_real_theme:
             n_with_themes += 1
 
@@ -145,7 +159,6 @@ def extract(df, config: dict) -> dict:
 
     out_themes = []
     for rank, (sub, cnt) in enumerate(ranked, start=1):
-        sub_quotes = sorted(set(quotes.get(sub, [])), key=len, reverse=True)[:max_quotes]
         nps_list = nps_values.get(sub, [])
         if nps_list:
             n_nps = len(nps_list)
@@ -155,6 +168,37 @@ def extract(df, config: dict) -> dict:
             nps_score = max(-100, min(100, nps_score))
         else:
             nps_score = None
+
+        # Dedupe op tekst; dicts zijn niet hashable dus geen set() op de items.
+        seen_texts = set()
+        candidates = []
+        for item in quotes.get(sub, []):
+            if item["text"] in seen_texts:
+                continue
+            seen_texts.add(item["text"])
+            candidates.append(item)
+
+        # Citaatselectie op sentiment: staat een thema duidelijk positief, dan
+        # leest een klacht als eerste citaat eronder als een tegenspraak. Boven
+        # de drempel dus alleen citaten van promoters, ver eronder alleen van
+        # detractors. Levert dat niets op, dan houden we alle citaten — een leeg
+        # thema is erger dan een gemengd thema.
+        if sentiment_threshold and nps_score is not None:
+            if nps_score >= sentiment_threshold:
+                matching = [c for c in candidates if c["nps"] is not None and c["nps"] >= 9]
+            elif nps_score <= -sentiment_threshold:
+                matching = [c for c in candidates if c["nps"] is not None and c["nps"] <= 6]
+            else:
+                matching = candidates
+            if matching:
+                candidates = matching
+
+        candidates.sort(key=lambda c: len(c["text"]), reverse=True)
+        selected = candidates[:max_quotes]
+        if attribution_column:
+            sub_quotes = [{"text": c["text"], "source": c["source"]} for c in selected]
+        else:
+            sub_quotes = [c["text"] for c in selected]
         out_themes.append(
             {
                 "rank": rank,

@@ -178,6 +178,62 @@ import loader  # noqa: E402
 import narrative  # noqa: E402
 
 
+def _paginate_page(page: dict, paginate_cfg) -> list[dict]:
+    """Split één pagina over meerdere pagina's als een blok te veel rijen heeft.
+
+    Bedoeld voor lijstblokken waar afkappen niet acceptabel is. Op de
+    opvolgingslijst mag geen respondent wegvallen omdat de pagina volloopt —
+    dan hoort de lijst door te lopen op een vervolgpagina.
+
+    YAML:
+        - id: opvolging
+          paginate:
+            rows_key: rows        # default "rows"
+            rows_per_page: 5
+
+    Werkt op het eerste blok dat de opgegeven key als lijst heeft. De
+    vervolgpagina's krijgen een eigen id (``opvolging_2``), "(vervolg)" achter de
+    titel en geen methodology-callout meer — die is op de eerste pagina al
+    uitgelegd en herhalen kost alleen ruimte. Geeft ``[page]`` terug als er niets
+    te splitsen valt, zodat de aanroeper geen speciaal geval nodig heeft.
+    """
+    if not paginate_cfg:
+        return [page]
+    rows_key = paginate_cfg.get("rows_key", "rows")
+    per_page = int(paginate_cfg.get("rows_per_page", 0) or 0)
+    if per_page <= 0:
+        return [page]
+
+    target_idx = next(
+        (
+            i
+            for i, b in enumerate(page.get("blocks") or [])
+            if isinstance(b.get(rows_key), list)
+        ),
+        None,
+    )
+    if target_idx is None:
+        return [page]
+
+    all_rows = page["blocks"][target_idx][rows_key]
+    if len(all_rows) <= per_page:
+        return [page]
+
+    parts = []
+    for start in range(0, len(all_rows), per_page):
+        chunk = all_rows[start : start + per_page]
+        part = dict(page)
+        part["blocks"] = [dict(b) for b in page["blocks"]]
+        part["blocks"][target_idx][rows_key] = chunk
+        if start:
+            part["id"] = f"{page['id']}_{start // per_page + 1}"
+            part["title"] = f"{page['title']} (vervolg)"
+            part["methodology"] = None
+            part["methodology_title"] = None
+        parts.append(part)
+    return parts
+
+
 def _slugify(value: str) -> str:
     return "".join(c if c.isalnum() else "_" for c in value.strip().lower()).strip("_")
 
@@ -417,11 +473,12 @@ def main(argv=None) -> int:
                     block_data[meta_key] = val
             page["blocks"].append(block_data)
 
-        ai_text = None
-        if not args.no_ai:
-            ai_text = narrative.generate(page["id"], {"meta": meta, "page": page})
-        page["narrative"] = {"ai": ai_text, "override": None}
-        pages_out.append(page)
+        for part in _paginate_page(page, page_cfg.get("paginate")):
+            ai_text = None
+            if not args.no_ai:
+                ai_text = narrative.generate(part["id"], {"meta": meta, "page": part})
+            part["narrative"] = {"ai": ai_text, "override": None}
+            pages_out.append(part)
 
     overrides = _load_overrides(slug, args.tenant_id)
     if overrides:

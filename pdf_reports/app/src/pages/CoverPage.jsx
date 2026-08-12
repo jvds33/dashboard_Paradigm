@@ -62,8 +62,11 @@ export default function CoverPage({ page, meta }) {
             </div>
           </div>
           <div>
+            {/* `respondent_count` is de set ná alle filters, dus niet iedereen
+                die de vragenlijst opende. Zonder "in analyse" spreekt dit getal
+                het deelnemersaantal op de Algemeen-pagina tegen. */}
             <div className="text-[9px] uppercase text-brand-muted tracking-widest font-semibold">
-              Respondenten
+              Respondenten in analyse
             </div>
             <div className="text-sm font-semibold text-brand-primary mt-1.5">
               {meta?.respondent_count ?? '—'}

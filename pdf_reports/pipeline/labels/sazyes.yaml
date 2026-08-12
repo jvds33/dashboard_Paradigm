@@ -1,0 +1,376 @@
+# Sazyes KTO — slide-config gemodelleerd naar Resolu, ingericht op de
+# blokindeling die Koen aanleverde in werkblad "Rapportage" van
+# Project_KTO_2025_Sazyes.xlsx.
+#
+# Belangrijkste afwijkingen t.o.v. resolu.yaml:
+#   * Doorlopend onderzoek (jun 2025 – jul 2026) i.p.v. jaargolven, dus
+#     geen date_column / comparison — alles is één meting.
+#   * Anonieme QR-link: geen uitnodigingenlijst, dus geen responspercentage
+#     (zie Koen's opmerking bij Blok 1). "Naam"/"Naam klant" zijn leeg voor
+#     alle rijen; testrijen worden puur op open antwoorden gepakt.
+#   * Twee professionals_card-blokken (secretariaat + professionals) i.p.v.
+#     één, plus een los stellingen-blok over de dienstverlening.
+
+label: "Sazyes"
+slug: sazyes
+
+filter:
+  label_column: Label
+  status_column: sys_respondentStatus
+  status_in: [2, 3]
+  # Zelfde gate als Resolu: respondenten zonder NPS-score vallen uit de
+  # analyses. Gecontroleerd op deze dataset: dat kost nul antwoorden op de
+  # Sazyes-blokken — wie iets inhoudelijks invulde, vulde ook de NPS in
+  # (die staat op page 6, vóór alle Sazyes-vragen). respondent_tiles ziet
+  # via _full_df nog de volledige funnel.
+  require_columns:
+    - "Blok1_NPS_KPI_page6_Text"
+  # 8 testrijen ("Test", "Testnaam", "Test koen", 2x organisatie
+  # "Paradigma") — allemaal met een NPS-score, dus ze zouden de cijfers
+  # echt vervuilen. 93 → 85 rijen, 46 → 38 NPS-respondenten.
+  drop_test_rows: true
+  drop_empty_partials: false
+
+pages:
+  # ──────────────────────────────────────────────────────────────────
+  # 1. Titelslide
+  # ──────────────────────────────────────────────────────────────────
+  - id: cover
+    template: CoverPage
+    title: "Klanttevredenheidsonderzoek {label_name}"
+    subtitle: "Resultaten juni 2025 – juli 2026"
+
+  # ──────────────────────────────────────────────────────────────────
+  # 2. Algemeen — respons, duur samenwerking, afgenomen onderzoeken
+  # ──────────────────────────────────────────────────────────────────
+  - id: algemeen
+    template: MultiBlockPage
+    title: "Algemeen"
+    subtitle: "Respons, spreiding over de tijd, duur van de samenwerking en afgenomen onderzoeken"
+    blocks:
+      - extractor: respondent_tiles
+        title: "Respons"
+        subtitle: "Anonieme QR-link, dus geen respons% te berekenen. Volledig plus gedeeltelijk ingevuld vormt de analysebasis van 38 respondenten."
+        status_column: sys_respondentStatus
+        new_status: 1
+        partial_status: 2
+        completed_status: 3
+        # De NPS-gate hoort hier wél, net als bij Resolu. Koen's blokindeling
+        # definieert "gedeeltelijk" als het ruwe aantal status-2 (61), maar dan
+        # tellen 47 mensen mee die de vragenlijst openden zonder ook maar een
+        # score te geven — die zitten in geen enkele grafiek, en 24 + 61 = 85
+        # spreekt de analysebasis van 38 tegen. Met de gate betekent
+        # "gedeeltelijk" wat het hoort te betekenen: wel een score gegeven, niet
+        # alles ingevuld. 23 volledig + 15 gedeeltelijk = 38.
+        required_column: Blok1_NPS_KPI_page6_Text
+        show_response_pct: false
+        labels:
+          invited: "Deelnemers"
+          completed: "Volledig ingevuld"
+          partial: "Gedeeltelijk"
+          not_filled: "Zonder score"
+
+      # Koen's eerste algemene opmerking: "wellicht wel scores/aantal
+      # respondenten per maand of kwartaal weergeven aangezien dit een
+      # doorlopend onderzoek is". Aantallen dus wel, scores niet: per kwartaal
+      # zitten er 4 tot 31 respondenten in (op NPS 0 tot 20), dus een NPS per
+      # kwartaal zou vooral ruis meten. use_full_df telt alle 85 deelnemers,
+      # niet alleen de 38 met NPS — dit blok gaat over responsvolume.
+      - extractor: period_counts
+        title: "Respondenten per kwartaal"
+        subtitle: "Spreiding van de respons over de looptijd van het onderzoek"
+        date_column: sys_updated
+        period: quarter
+        use_full_df: true
+
+      - extractor: categorical
+        title: "Duur samenwerking"
+        subtitle: "Hoelang werkt u al samen met Sazyes?"
+        column: "Blok10_Sazyes_Samenwerking_page131_Text"
+        sort: preserve
+        value_labels:
+          1: "0 - 1 jaar"
+          2: "1 - 2 jaar"
+          3: "2 - 5 jaar"
+          4: "Langer dan 5 jaar"
+
+      - extractor: service_flags
+        title: "Afgenomen onderzoeken"
+        subtitle: "Van welk(e) onderzoek(en) heeft u gebruik gemaakt binnen Sazyes? (meerdere antwoorden mogelijk)"
+        # Noemer = wie de vraag daadwerkelijk kreeg (n=28). Voor deze
+        # dataset maakt use_full_df geen verschil (alle 28 hebben een NPS),
+        # maar de descriptieve noemer is hier de juiste keuze.
+        use_full_df: true
+        flag_map:
+          "Psychiatrisch": "Blok10_Sazyes_Onderzoeken_page140_Text_1"
+          "Orthopedisch": "Blok10_Sazyes_Onderzoeken_page140_Text_2"
+          "Neurologisch": "Blok10_Sazyes_Onderzoeken_page140_Text_3"
+          "Verzekeringsgeneeskundig": "Blok10_Sazyes_Onderzoeken_page140_Text_4"
+          "Persoonlijkheid": "Blok10_Sazyes_Onderzoeken_page140_Text_5"
+          "ADHD/ADD": "Blok10_Sazyes_Onderzoeken_page140_Text_6"
+          "Intelligentie": "Blok10_Sazyes_Onderzoeken_page140_Text_7"
+          "Autismespectrum (ASS)": "Blok10_Sazyes_Onderzoeken_page140_Text_8"
+          "Arbeidspsychologisch": "Blok10_Sazyes_Onderzoeken_page140_Text_9"
+
+  # ──────────────────────────────────────────────────────────────────
+  # 3. NPS + verdeling
+  # ──────────────────────────────────────────────────────────────────
+  - id: nps
+    template: BlockPage
+    title: "Net Promoter Score"
+    subtitle: "Aanbevelingsbereidheid en verdeling"
+    methodology_emphasis: true
+    methodology_title: "Hoe lees je de NPS?"
+    methodology: |
+      De Net Promoter Score (NPS) meet hoe waarschijnlijk respondenten zijn om een organisatie of dienst aan te bevelen. De schaal loopt van 0 (zeer onwaarschijnlijk) tot 10 (zeer waarschijnlijk).
+
+      Voor de berekening worden drie groepen onderscheiden: promoters (score 9 of 10), passives (7 of 8) en detractors (0 t/m 6). NPS = percentage promoters minus percentage detractors. Het resultaat ligt tussen −100 en +100: een positieve score betekent dat er meer aanbevelers zijn dan critici.
+
+      De boogmeter en gekleurde segmenten tonen de NPS en de verdeling over deze groepen. De staafgrafiek geeft per score 0–10 weer hoeveel respondenten dat cijfer hebben gekozen.
+    blocks:
+      - extractor: nps
+        title: "NPS-score"
+        subtitle: "Hoe waarschijnlijk is het dat u Sazyes aanbeveelt bij collega's en zakenrelaties?"
+        column: "Blok1_NPS_KPI_page6_Text"
+      - extractor: distribution
+        title: "Verdeling aanbeveling (0–10)"
+        subtitle: "Aantal respondenten per score"
+        column: "Blok1_NPS_KPI_page6_Text"
+        scale: [0, 10]
+
+  # ──────────────────────────────────────────────────────────────────
+  # 3b. Thema's uit de NPS-toelichtingen
+  # ──────────────────────────────────────────────────────────────────
+  # Zelfde opzet als Immediator's open_antwoorden-pagina. Het id
+  # "open_antwoorden" laat GenericReport.jsx deze pagina direct achter de
+  # NPS-pagina plaatsen — de thema's verklaren immers de score.
+  #
+  # Met NPS per thema, net als Immediator. Dat is niet hetzelfde als het
+  # impact-cijfer van de priority-plot skill: dit is de NPS ván de groep die het
+  # thema noemt, geen diff-of-means tegen wie het niet noemt. De contrast is hier
+  # het inzicht — wie over kwaliteit praat zit op +63, wie over procedures en
+  # doorlooptijd praat op −17.
+  - id: open_antwoorden
+    template: TopThemesPage
+    title: "Thema's in de toelichtingen"
+    subtitle: "Waar respondenten over spreken als ze hun score toelichten"
+    methodology_title: "Hoe deze thema's tot stand kwamen"
+    methodology: >-
+      Respondenten konden hun antwoord op de NPS-vraag toelichten. Een tekstmodel
+      deelt die toelichtingen in hoofd- en subthema's in volgens de vaste
+      SpringX-taxonomie; de subthema's hieronder staan in volgorde van hoe vaak
+      ze genoemd zijn. Per subthema staan drie letterlijke citaten en de NPS van
+      de respondenten die dat thema noemden — dus het percentage promoters minus
+      het percentage detractors binnen die groep, met de groepsgrootte eronder.
+      Dat is geen impact-cijfer: het zegt hoe deze groep scoort, niet hoeveel het
+      thema de totale NPS beweegt.
+    blocks:
+      - extractor: top_themes
+        title: "Meest genoemde thema's"
+        themes_column: themes
+        # NPS per thema, zoals Immediator. Let op de groepsgrootte: het derde
+        # thema komt van 5 respondenten, dus die score beweegt met één antwoord
+        # flink mee. De n staat daarom onder elke cirkel.
+        nps_column: "Blok1_NPS_KPI_page6_Text"
+        attribution_column: "Blok10_Sazyes_organisatie_page130_Text"
+        # Staat een thema boven de +50, dan komen de citaten alleen van
+        # promoters; onder de −50 alleen van detractors. Anders leest een klacht
+        # als eerste citaat onder een +63 als een tegenspraak van het cijfer.
+        quote_sentiment_threshold: 50
+        max_themes: 3
+        max_quotes: 3
+        skip_overig: true
+
+  # ──────────────────────────────────────────────────────────────────
+  # 4. Dienstverlening — 3 stellingen
+  # ──────────────────────────────────────────────────────────────────
+  # Question1 bestaat niet in de export en staat ook niet in Koen's
+  # blokindeling; het zijn er echt drie.
+  - id: dienstverlening
+    template: BlockPage
+    title: "Dienstverlening"
+    subtitle: "De wijze waarop Sazyes haar dienstverlening organiseert"
+    methodology_title: "Schaal"
+    methodology: >-
+      In welke mate bent u het eens met de volgende stellingen? Schaal van
+      1 (helemaal mee oneens) tot 5 (helemaal mee eens). "Geen mening"
+      (code 6) wordt niet meegeteld in de balken.
+    blocks:
+      - extractor: stacked_likert
+        title: "Stellingen over de dienstverlening"
+        subtitle: "In welke mate bent u het eens met de volgende stellingen?"
+        scale_min: 1
+        scale_max: 5
+        questions:
+          - label: "Ik word voorafgaand goed geïnformeerd over de procedure"
+            column: "Blok10_Sazyes_dienstverlening_page133_Question2"
+          - label: "Vragen aan Sazyes worden goed opgepakt"
+            column: "Blok10_Sazyes_dienstverlening_page133_Question3"
+          - label: "Sazyes is goed te bereiken, zowel telefonisch als per email."
+            column: "Blok10_Sazyes_dienstverlening_page133_Question4"
+
+  # ──────────────────────────────────────────────────────────────────
+  # 5. Medisch secretariaat — 4 aspecten + toelichting
+  # ──────────────────────────────────────────────────────────────────
+  - id: secretariaat
+    template: BlockPage
+    title: "Medisch secretariaat"
+    subtitle: "De schakel tussen aanvrager, cliënt en professionals"
+    methodology_title: "Schaal"
+    methodology: >-
+      Beoordeling op een schaal van 1 (zeer ontevreden) tot 5 (zeer
+      tevreden). "Geen mening" (code 6) wordt niet meegeteld in de balken.
+      De toelichtingen onderaan zijn letterlijke citaten van respondenten.
+    blocks:
+      - extractor: professionals_card
+        title: "Medisch secretariaat"
+        subtitle: "Hoe tevreden bent u met elk van de onderstaande aspecten?"
+        scale_min: 1
+        scale_max: 5
+        questions:
+          - label: "De kwaliteit van de communicatie"
+            column: "Blok10_Sazyes_secretariaat_page134_Question1"
+          - label: "De snelheid van de communicatie"
+            column: "Blok10_Sazyes_secretariaat_page134_Question2"
+          - label: "De bereikbaarheid van het medisch secretariaat"
+            column: "Blok10_Sazyes_secretariaat_page134_Question3"
+          - label: "De doorlooptijden van de afspraken"
+            column: "Blok10_Sazyes_secretariaat_page134_Question4"
+        quotes_column: "Blok10_Sazyes_Toelichting_Secretariaat_page135_Text"
+        max_quotes: 0
+        attribution_column: "Blok10_Sazyes_organisatie_page130_Text"
+        # AI-classificatie (classify-survey-quotes skill): alleen toelichtingen
+        # met een concrete observatie. "neen", "goed", "Kundig", "n.v.t." en
+        # "Momenteel geen verdere bijzonderheden" vallen weg.
+        keep_column: "Blok10_Sazyes_Toelichting_Secretariaat_page135_Text_HasValue"
+        keep_value: "ja"
+
+  # ──────────────────────────────────────────────────────────────────
+  # 6. Professionals — 4 aspecten + toelichting
+  # ──────────────────────────────────────────────────────────────────
+  - id: professionals
+    template: BlockPage
+    title: "Professionals"
+    subtitle: "De professionals die de onderzoeken uitvoeren en de rapportage verzorgen"
+    methodology_title: "Schaal"
+    methodology: >-
+      Beoordeling op een schaal van 1 (zeer ontevreden) tot 5 (zeer
+      tevreden). "Geen mening" (code 6) wordt niet meegeteld in de balken.
+      De toelichtingen onderaan zijn letterlijke citaten van respondenten.
+    blocks:
+      - extractor: professionals_card
+        title: "Professionals"
+        subtitle: "Hoe tevreden bent u over elk van de onderstaande aspecten?"
+        scale_min: 1
+        scale_max: 5
+        questions:
+          - label: "De kwaliteit van de aangeleverde rapportage"
+            column: "Blok10_Sazyes_professionals_page136_Question1"
+          - label: "De snelheid van het aanleveren van de rapportage"
+            column: "Blok10_Sazyes_professionals_page136_Question2"
+          - label: "De bruikbaarheid van de gegeven adviezen in de rapportage"
+            column: "Blok10_Sazyes_professionals_page136_Question3"
+          - label: "De kennis en expertise van de professional(s)"
+            column: "Blok10_Sazyes_professionals_page136_Question4"
+        quotes_column: "Blok10_Sazyes_ToelichtingProfessionals_page139_Text"
+        max_quotes: 0
+        attribution_column: "Blok10_Sazyes_organisatie_page130_Text"
+        # AI-classificatie (classify-survey-quotes skill): alleen toelichtingen
+        # met een concrete observatie. "neen", "goed", "Kundig", "n.v.t." en
+        # "Momenteel geen verdere bijzonderheden" vallen weg.
+        keep_column: "Blok10_Sazyes_ToelichtingProfessionals_page139_Text_HasValue"
+        keep_value: "ja"
+
+  # ──────────────────────────────────────────────────────────────────
+  # 7. Tips / suggesties — letterlijke citaten
+  # ──────────────────────────────────────────────────────────────────
+  - id: tips
+    template: BlockPage
+    title: "Tips & suggesties"
+    subtitle: "Letterlijke verbetersuggesties van respondenten"
+    blocks:
+      - extractor: quote_list
+        title: "Suggesties"
+        subtitle: "Heeft u nog suggesties voor verbetering van onze dienstverlening, ideeën voor nieuwe diensten of andere opmerkingen die ons kunnen helpen om onze service te optimaliseren?"
+        column: "Blok4_9_page24_Text"
+        max_quotes: 0
+        attribution_column: "Blok10_Sazyes_organisatie_page130_Text"
+        # AI-classificatie: alleen echte suggesties. Bij een tips-vraag is een
+        # generiek compliment ("nee, niet anders dan hiervoor vermeld") of een
+        # verwijzing ("Zie eerdere info") geen antwoord.
+        keep_column: "Blok4_9_page24_Text_HasValue"
+        keep_value: "ja"
+
+  # ──────────────────────────────────────────────────────────────────
+  # ──────────────────────────────────────────────────────────────────
+  # 8. Opvolging — gesplitst in detractors en passives
+  # ──────────────────────────────────────────────────────────────────
+  # Geen blok uit Koen's indeling, maar de reden dat dit een CX-rapportage is
+  # en geen cijferoverzicht: hier staat bij wie je opvolging moet plegen.
+  #
+  # Detractors en passives staan op eigen pagina's omdat het een ander gesprek
+  # is: een detractor beweegt de NPS omlaag en vraagt herstel, een passive is
+  # tevreden maar niet enthousiast en vraagt een reden om dat wel te worden.
+  # Bij elkaar op één lijst leest dat als één ongedifferentieerde klachtenbak.
+  #
+  # Eén regel per respondent, niet per organisatie. Twaalf van de respondenten
+  # zijn van UWV, verspreid over regionale bezwaar-en-beroepteams; hun
+  # gemiddelde is 8,6 terwijl er één op een 6 zit. Dat gemiddelde zou precies
+  # de rij verbergen die opvolging nodig heeft.
+  - id: opvolging_detractors
+    template: BlockPage
+    title: "Opvolging — detractors"
+    subtitle: "Score 0 t/m 6: deze respondenten trekken de NPS omlaag"
+    # Loopt door op een vervolgpagina in plaats van af te kappen: op een
+    # opvolglijst mag geen respondent wegvallen omdat de pagina volloopt.
+    paginate:
+      rows_per_page: 5
+    methodology_title: "De twee vragen op deze pagina"
+    methodology: >-
+      De score komt van "Hoe waarschijnlijk is het dat u Sazyes aanbeveelt bij collega's en zakenrelaties?" (0 = zeer onwaarschijnlijk, 10 = zeer waarschijnlijk). De suggesties komen van "Heeft u nog suggesties voor verbetering van onze dienstverlening, ideeën voor nieuwe diensten of andere opmerkingen die ons kunnen helpen om onze service te optimaliseren?" Elke regel is één respondent, met de organisatienaam zoals die zelf is opgegeven, inclusief afdeling. Meerdere personen van dezelfde organisatie kunnen los van elkaar hebben geantwoord en staan dus apart.
+    blocks:
+      - extractor: attention_list
+        title: "Aandachtspunten per respondent"
+        score_column: "Blok1_NPS_KPI_page6_Text"
+        score_min: 0
+        score_max: 6
+        tone: negative
+        org_column: "Blok10_Sazyes_organisatie_page130_Text"
+        max_chars: 600
+        require_content: true
+        fields:
+          - label: "Waarom deze score?"
+            column: "Blok1_NPS_OpenAntwoord_page7_Text"
+          - label: "Suggesties voor verbetering"
+            column: "Blok4_9_page24_Text"
+            keep_column: "Blok4_9_page24_Text_HasValue"
+            keep_value: "ja"
+
+  - id: opvolging_passives
+    template: BlockPage
+    title: "Opvolging — passives"
+    subtitle: "Score 7 of 8: tevreden, maar niet enthousiast genoeg om aan te bevelen"
+    # Loopt door op een vervolgpagina in plaats van af te kappen: op een
+    # opvolglijst mag geen respondent wegvallen omdat de pagina volloopt.
+    paginate:
+      rows_per_page: 5
+    methodology_title: "De twee vragen op deze pagina"
+    methodology: >-
+      De score komt van "Hoe waarschijnlijk is het dat u Sazyes aanbeveelt bij collega's en zakenrelaties?" (0 = zeer onwaarschijnlijk, 10 = zeer waarschijnlijk). De suggesties komen van "Heeft u nog suggesties voor verbetering van onze dienstverlening, ideeën voor nieuwe diensten of andere opmerkingen die ons kunnen helpen om onze service te optimaliseren?" Elke regel is één respondent, met de organisatienaam zoals die zelf is opgegeven, inclusief afdeling. Meerdere personen van dezelfde organisatie kunnen los van elkaar hebben geantwoord en staan dus apart.
+    blocks:
+      - extractor: attention_list
+        title: "Aandachtspunten per respondent"
+        score_column: "Blok1_NPS_KPI_page6_Text"
+        score_min: 7
+        score_max: 8
+        tone: neutral
+        org_column: "Blok10_Sazyes_organisatie_page130_Text"
+        max_chars: 600
+        require_content: true
+        fields:
+          - label: "Waarom deze score?"
+            column: "Blok1_NPS_OpenAntwoord_page7_Text"
+          - label: "Suggesties voor verbetering"
+            column: "Blok4_9_page24_Text"
+            keep_column: "Blok4_9_page24_Text_HasValue"
+            keep_value: "ja"

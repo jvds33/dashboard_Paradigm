@@ -87,6 +87,26 @@ def _is_meaningful(text: str) -> bool:
     return True
 
 
+# Openingswoorden die verraden dat het veld geen naam bevat maar een
+# non-antwoord. Respondenten vullen bij "naam organisatie" regelmatig iets in
+# als "nvt, betreft een individuele casus" — als bronvermelding onder een
+# citaat is dat misleidend, dus dan liever geen bron.
+_NON_NAME_OPENERS = ("nvt", "n.v.t", "geen", "nee", "onbekend", "niet ")
+
+
+def _clean_source(raw) -> str:
+    """Maak een bronvermelding van een vrij-tekstveld, of "" als het geen naam is."""
+    if pd.isna(raw):
+        return ""
+    # Regeleindes platslaan: een bron staat op één regel onder het citaat.
+    source = " ".join(str(raw).split())
+    if not source or not _is_meaningful(source):
+        return ""
+    if source.lower().startswith(_NON_NAME_OPENERS):
+        return ""
+    return source
+
+
 def extract(df: pd.DataFrame, config: dict) -> dict:
     """Letterlijke open-text quotes uit een enkele kolom.
 
@@ -100,12 +120,23 @@ def extract(df: pd.DataFrame, config: dict) -> dict:
                                 #            blijven over. Gebruikt voor
                                 #            handmatig/AI-gemarkeerde
                                 #            "wel/geen waarde"-classificaties.
+        attribution_column: <kolom>  # optioneel — zet de bron (bv. de
+                                #    organisatienaam) bij elk citaat. Bij een
+                                #    CX-rapportage is een citaat pas
+                                #    actionable als je weet wie het zei.
 
-    Output:
+    Output (zonder attribution_column — ongewijzigd):
         {
           "type": "quote_list",
           "quotes": ["...", "...", "..."],
           "n": 8                # totale n vóór truncate
+        }
+
+    Output (mét attribution_column):
+        {
+          "type": "quote_list",
+          "quotes": [{"text": "...", "source": "UWV Alkmaar"}, ...],
+          "n": 8
         }
 
     Filtert automatisch:
@@ -120,6 +151,7 @@ def extract(df: pd.DataFrame, config: dict) -> dict:
     min_length = int(config.get("min_length", 3))
     keep_column = config.get("keep_column")
     keep_value = str(config.get("keep_value", "ja")).strip().lower()
+    attribution_column = config.get("attribution_column")
 
     if col is None or col not in df.columns:
         return {"type": "quote_list", "quotes": [], "n": 0}
@@ -129,18 +161,25 @@ def extract(df: pd.DataFrame, config: dict) -> dict:
         keep_series = df[keep_column].astype(str).str.strip().str.lower()
         work = df[keep_series == keep_value]
 
+    attribute = bool(attribution_column) and attribution_column in work.columns
+
     series = work[col].dropna()
-    quotes: list[str] = []
-    for raw in series:
+    quotes: list = []
+    for idx, raw in series.items():
         text = str(raw).strip()
         if len(text) < min_length:
             continue
         if not _is_meaningful(text):
             continue
-        quotes.append(text)
+        if attribute:
+            quotes.append({"text": text, "source": _clean_source(work.at[idx, attribution_column])})
+        else:
+            quotes.append(text)
 
     n = len(quotes)
-    quotes.sort(key=len, reverse=True)
+    quotes.sort(
+        key=lambda q: len(q["text"] if isinstance(q, dict) else q), reverse=True
+    )
     if max_quotes > 0:
         quotes = quotes[:max_quotes]
 

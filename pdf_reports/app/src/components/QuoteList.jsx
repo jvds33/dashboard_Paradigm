@@ -75,14 +75,25 @@ export default function QuoteList({
             : `flex flex-col ${liGap} print:gap-y-2`
         }
       >
-        {quotes.map((q, idx) => (
-          <li
-            key={idx}
-            className={`relative text-brand-ink italic border-l-2 border-brand-secondary pl-5 pr-1 ${liSize} break-inside-avoid ${beforeSize} before:content-['\\201C'] before:absolute before:not-italic before:text-brand-secondary before:font-serif before:leading-none after:content-['\\201D'] after:ml-0.5 ${useTwoColumn ? 'mb-3 print:mb-2' : ''}`}
-          >
-            {q}
-          </li>
-        ))}
+        {quotes.map((q, idx) => {
+          // Twee vormen: een string (Resolu, Immediator) of {text, source}
+          // wanneer de extractor een attribution_column meekrijgt.
+          const text = typeof q === 'string' ? q : q?.text;
+          const source = typeof q === 'string' ? null : q?.source;
+          return (
+            <li
+              key={idx}
+              className={`relative text-brand-ink italic border-l-2 border-brand-secondary pl-5 pr-1 ${liSize} break-inside-avoid ${beforeSize} before:content-['\\201C'] before:absolute before:not-italic before:text-brand-secondary before:font-serif before:leading-none after:content-['\\201D'] after:ml-0.5 ${useTwoColumn ? 'mb-3 print:mb-2' : ''}`}
+            >
+              {text}
+              {source && (
+                <span className="block not-italic text-brand-muted font-semibold mt-0.5">
+                  — {source}
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

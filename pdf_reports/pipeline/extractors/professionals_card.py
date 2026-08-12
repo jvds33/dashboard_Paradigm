@@ -55,6 +55,10 @@ def extract(df: pd.DataFrame, config: dict) -> dict:
         quotes_cfg["keep_column"] = config["keep_column"]
     if config.get("keep_value") is not None:
         quotes_cfg["keep_value"] = config["keep_value"]
+    # Bronvermelding per citaat (bv. organisatienaam) — bij een CX-rapportage
+    # is een citaat pas actionable als je weet wie het zei.
+    if config.get("attribution_column"):
+        quotes_cfg["attribution_column"] = config["attribution_column"]
     quotes_out = quote_list.extract(df, quotes_cfg)
 
     rows = likert_out.get("rows", []) or []

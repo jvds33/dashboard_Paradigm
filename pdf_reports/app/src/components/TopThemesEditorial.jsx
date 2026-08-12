@@ -21,10 +21,17 @@ export default function TopThemesEditorial({ themes = [], n = 0 }) {
     );
   }
 
+  // De NPS-kolom vervalt als geen enkel thema een score heeft — dat gebeurt
+  // wanneer de extractor zonder `nps_column` draait (thema's zonder
+  // impact-cijfers). Drie lege grijze cirkels met "n.v.t." zijn dan alleen ruis.
+  const showNps = themes.some(
+    (t) => t.nps_score !== null && t.nps_score !== undefined,
+  );
+
   return (
     <div className="flex flex-col gap-3 w-full">
       {themes.map((t) => (
-        <ThemeRow key={t.rank} theme={t} />
+        <ThemeRow key={t.rank} theme={t} showNps={showNps} />
       ))}
     </div>
   );
@@ -37,7 +44,7 @@ function npsColor(score) {
   return PARADIGMA.danger;                        // detractor territory
 }
 
-function ThemeRow({ theme }) {
+function ThemeRow({ theme, showNps = true }) {
   const { subtheme, main_theme, count, percent, quotes = [], nps_score, n_nps } = theme;
   const hasNps = nps_score !== null && nps_score !== undefined;
   const npsClr = hasNps ? npsColor(nps_score) : PARADIGMA.muted;
@@ -125,6 +132,7 @@ function ThemeRow({ theme }) {
       </div>
 
       {/* Right column — NPS circle */}
+      {showNps && (
       <div
         className="shrink-0 flex flex-col items-center justify-center px-3 py-4 border-l border-brand-line"
         style={{ width: 104 }}
@@ -157,14 +165,19 @@ function ThemeRow({ theme }) {
           {hasNps ? `n=${n_nps ?? '–'}` : 'n.v.t.'}
         </div>
       </div>
+      )}
     </div>
   );
 }
 
 function QuoteCell({ quote }) {
+  // Twee vormen: een string (Immediator) of {text, source} wanneer de extractor
+  // een attribution_column meekrijgt.
+  const text = typeof quote === 'string' ? quote : quote?.text;
+  const source = typeof quote === 'string' ? null : quote?.source;
   return (
     <div
-      className="relative rounded-lg bg-brand-surface border border-brand-line px-3 py-2 flex items-center"
+      className="relative rounded-lg bg-brand-surface border border-brand-line px-3 py-2 flex flex-col justify-center"
       style={{ minHeight: 56 }}
     >
       <span
@@ -175,11 +188,25 @@ function QuoteCell({ quote }) {
         “
       </span>
       <p
-        className="text-[10px] leading-snug italic text-brand-ink pl-3 line-clamp-4"
-        style={{ display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+        className="text-[10px] leading-snug italic text-brand-ink pl-3"
+        style={{
+          display: '-webkit-box',
+          WebkitLineClamp: source ? 3 : 4,
+          WebkitBoxOrient: 'vertical',
+          overflow: 'hidden',
+        }}
       >
-        {quote}
+        {text}
       </p>
+      {source && (
+        <div
+          className="pl-3 mt-1 text-[8.5px] font-semibold leading-tight truncate"
+          style={{ color: PARADIGMA.muted }}
+          title={source}
+        >
+          — {source}
+        </div>
+      )}
     </div>
   );
 }

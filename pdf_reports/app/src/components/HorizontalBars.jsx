@@ -52,10 +52,10 @@ export default function HorizontalBars({ items = [], total }) {
             <div
               key={idx}
               className="grid items-center gap-2 text-[11.5px]"
-              style={{ gridTemplateColumns: 'minmax(0, 7.5rem) 1fr auto' }}
+              style={{ gridTemplateColumns: 'minmax(0, 10.5rem) 1fr auto' }}
             >
               <span
-                className="text-brand-ink font-medium truncate"
+                className="text-brand-ink font-medium truncate leading-tight"
                 title={item.label}
               >
                 {item.label}

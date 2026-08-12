@@ -1,6 +1,7 @@
 """Extractor registry for the report pipeline."""
 
 from . import (
+    attention_list,
     categorical,
     distribution,
     functiegroep,
@@ -8,6 +9,7 @@ from . import (
     likert,
     nps,
     open_answers,
+    period_counts,
     professionals_card,
     quote_list,
     respondent_tiles,
@@ -27,6 +29,8 @@ EXTRACTORS = {
     "respondent_tiles": respondent_tiles.extract,
     "categorical": categorical.extract,
     "stacked_likert": stacked_likert.extract,
+    "period_counts": period_counts.extract,
+    "attention_list": attention_list.extract,
     "quote_list": quote_list.extract,
     "professionals_card": professionals_card.extract,
     "top_themes": top_themes.extract,

@@ -17,8 +17,16 @@ import { PARADIGMA } from '../theme.js';
  *     { label, value, format? },  ← matches the legacy respondent_tiles extractor
  *     ...
  *   ]
+ *   labels: { invited?, completed?, partial?, not_filled? }
+ *     Optional per-label overrides. Sazyes gebruikt een anonieme QR-link, dus
+ *     daar is "Totaal uitgenodigd" feitelijk onjuist — het zijn deelnemers.
+ *     Zonder deze prop blijft de tekst zoals die was (Resolu/Immediator).
+ *
+ * Als de extractor geen "Respons %"-tegel meelevert (show_response_pct: false)
+ * blijft het midden van de donut leeg, in plaats van een percentage te tonen
+ * waarvoor geen noemer bestaat.
  */
-export default function RespondentDonut({ tiles = [] }) {
+export default function RespondentDonut({ tiles = [], labels = {} }) {
   // Try to find the four canonical numbers by label match.
   const findVal = (substr) => {
     const t = tiles.find((x) => (x.label || '').toLowerCase().includes(substr));
@@ -44,21 +52,62 @@ export default function RespondentDonut({ tiles = [] }) {
       ? Math.max(0, invited - completed - partial)
       : null;
 
+  // Legenda leest dezelfde labels als de grote getallen erboven — anders
+  // benoemen tegel en legenda hetzelfde segment verschillend.
   const data = [
-    { name: 'Volledig ingevuld', key: 'completed', value: completed ?? 0, color: PARADIGMA.accent },
-    { name: 'Gedeeltelijk', key: 'partial', value: partial ?? 0, color: PARADIGMA.accentBlue },
-    { name: 'Niet ingevuld', key: 'not', value: notFilled ?? 0, color: '#D8DCE3' },
+    {
+      name: labels.completed || 'Volledig ingevuld',
+      key: 'completed',
+      value: completed ?? 0,
+      color: PARADIGMA.accent,
+    },
+    {
+      name: labels.partial || 'Gedeeltelijk',
+      key: 'partial',
+      value: partial ?? 0,
+      color: PARADIGMA.accentBlue,
+    },
+    {
+      name: labels.not_filled || 'Niet ingevuld',
+      key: 'not',
+      value: notFilled ?? 0,
+      color: '#D8DCE3',
+    },
   ].filter((d) => d.value > 0);
 
   return (
     <div className="flex flex-col h-full w-full">
-      {/* Top row: four big numbers */}
-      <div className="grid grid-cols-4 gap-3 shrink-0 mb-3">
-        <BigNumber label="Totaal uitgenodigd" value={invited} />
-        <BigNumber label="Volledig ingevuld" value={completed} accent={PARADIGMA.accent} />
-        <BigNumber label="Gedeeltelijk" value={partial} accent={PARADIGMA.accentBlue} />
-        <BigNumber label="Niet ingevuld" value={notFilled} muted />
-      </div>
+      {/* Top row: big numbers. Een tegel op 0 zegt niets en kost alleen
+          aandacht — bij een anonieme deelname-link is "niet ingevuld"
+          per definitie 0, want zonder invullen bestaat de rij niet. */}
+      {(() => {
+        const bigNumbers = [
+          { label: labels.invited || 'Totaal uitgenodigd', value: invited },
+          {
+            label: labels.completed || 'Volledig ingevuld',
+            value: completed,
+            accent: PARADIGMA.accent,
+          },
+          {
+            label: labels.partial || 'Gedeeltelijk',
+            value: partial,
+            accent: PARADIGMA.accentBlue,
+          },
+          { label: labels.not_filled || 'Niet ingevuld', value: notFilled, muted: true },
+        ].filter((b) => b.value !== 0);
+        return (
+          <div
+            className="grid gap-3 shrink-0 mb-3"
+            style={{
+              gridTemplateColumns: `repeat(${bigNumbers.length}, minmax(0, 1fr))`,
+            }}
+          >
+            {bigNumbers.map((b) => (
+              <BigNumber key={b.label} {...b} />
+            ))}
+          </div>
+        );
+      })()}
 
       {/* Donut + legend */}
       <div className="flex-1 min-h-0 grid grid-cols-[1.4fr_1fr] items-center gap-3">

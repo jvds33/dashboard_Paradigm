@@ -15,6 +15,13 @@ def extract(df: pd.DataFrame, config: dict) -> dict:
         partial_status: 2                      # default
         completed_status: 3                    # default
         required_column: <kolomnaam>           # optioneel — inclusion gate
+        show_response_pct: true                # default — zet op false als er
+                                               # geen noemer is (anonieme link)
+        labels:                                # optioneel — override de labels
+          invited: "Deelnemers"                # in de React-component
+          completed: "Volledig ingevuld"
+          partial: "Gedeeltelijk"
+          not_filled: "Niet ingevuld"
         _full_df: <DataFrame>                  # optioneel; door pipeline geinjecteerd
 
     De pipeline filtert df normaal op status [2,3]. Voor deze extractor willen we
@@ -98,24 +105,39 @@ def extract(df: pd.DataFrame, config: dict) -> dict:
         {"label": "Uitgenodigd", "value": invited},
         {"label": "Volledig ingevuld", "value": n_completed},
         {"label": "Partieel", "value": n_partial},
-        {"label": "Respons %", "value": response_pct, "format": "percent"},
     ]
+    # De respons-tegel vereist een noemer: het aantal verstuurde uitnodigingen.
+    # Bij een anonieme deelname-link (QR-code) bestaat die niet — er is pas een
+    # rij zodra iemand de vragenlijst opent — dus dan is elk percentage een
+    # verzinsel. Zet `show_response_pct: false` om de tegel weg te laten; de
+    # React-component laat het middenlabel van de donut dan automatisch vallen.
+    if config.get("show_response_pct", True):
+        tiles.append(
+            {"label": "Respons %", "value": response_pct, "format": "percent"}
+        )
 
     # Trend-delta vs comparison wave (alleen op de "Respons %"-tegel; andere
     # tegels zijn absolute aantallen die per wave verschillen om triviale
     # redenen — uitnodigingenlijst-grootte e.d. — en zijn geen MoM-trend).
     compare_source = config.get("_compare_full_df")
-    if compare_source is not None:
+    response_tile = next(
+        (t for t in tiles if t.get("label") == "Respons %"), None
+    )
+    if compare_source is not None and response_tile is not None:
         compare = _funnel(compare_source)
         if compare is not None:
             _, _, _, compare_response_pct = compare
-            tiles[3]["delta"] = response_pct - compare_response_pct
+            response_tile["delta"] = response_pct - compare_response_pct
             compare_label = config.get("_compare_wave_date")
             if compare_label:
-                tiles[3]["delta_label"] = f"vs {compare_label}"
+                response_tile["delta_label"] = f"vs {compare_label}"
 
-    return {
+    out = {
         "type": "respondent_tiles",
         "tiles": tiles,
         "n": invited,
     }
+    labels = config.get("labels")
+    if labels:
+        out["labels"] = labels
+    return out

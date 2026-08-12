@@ -29,3 +29,9 @@ pdf_reports/app/output/
 # Generated report data — contains respondent quotes/names. Rebuild locally
 # from the source Excel (see pdf_reports/README.md).
 pdf_reports/app/public/data/*.json
+
+# Bron- en werkbestanden met respondentgegevens (quotes, organisatienamen).
+# In de worktrees is dit een symlink naar de hoofd-checkout; in beide gevallen
+# hoort de inhoud niet in git.
+pdf_reports/data/
+pdf_reports/data

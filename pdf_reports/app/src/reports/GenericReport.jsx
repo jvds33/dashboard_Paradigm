@@ -16,6 +16,8 @@ import ThemeQuotesCard from '../components/ThemeQuotesCard.jsx';
 import RespondentTiles from '../components/RespondentTiles.jsx';
 import RespondentDonut from '../components/RespondentDonut.jsx';
 import CategoricalDonut from '../components/CategoricalDonut.jsx';
+import PeriodBar from '../components/PeriodBar.jsx';
+import AttentionList from '../components/AttentionList.jsx';
 import StackedLikertBar from '../components/StackedLikertBar.jsx';
 import QuoteList from '../components/QuoteList.jsx';
 import ProfessionalsCard from '../components/ProfessionalsCard.jsx';
@@ -41,6 +43,8 @@ const BLOCK_COMPONENTS = {
   open_answers: ThemeQuotesCard,
   respondent_tiles: RespondentDonut,
   categorical: CategoricalDonut,
+  period_counts: PeriodBar,
+  attention_list: AttentionList,
   stacked_likert: StackedLikertBar,
   quote_list: QuoteList,
   professionals_card: ProfessionalsCard,
